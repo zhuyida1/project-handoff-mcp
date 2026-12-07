@@ -1,0 +1,43 @@
+# 项目交接 MCP
+
+在新聊天里说「上次做到哪了」或「接着做」。`get_handoff` 会从指定项目读取轮次、修改范围、验收标准、Git 工作区和下一步。两个轮次同时开放时，它会列出候选；工具也可以按 `runId`（例如 `R012`）查询单轮。
+
+## 安装和使用
+
+需要 Node.js 22 或更新版本，以及 Git。克隆仓库后，在本仓库运行 `npm ci`。
+
+下面把两个示例路径换成本机的绝对路径。第一个路径指向本仓库，第二个指向有 `CONTEXT.md` 和 `runs/` 的项目目录。在支持 MCP 的客户端注册一次，然后打开或重启相应聊天。
+
+**Codex CLI**
+
+```powershell
+codex mcp add project-handoff -- node "D:/tools/project-handoff-mcp/src/server.js" --project "D:/projects/video"
+```
+
+**Claude Code**（在要接手的项目目录里运行）
+
+```powershell
+claude mcp add --transport stdio project-handoff -- node "D:/tools/project-handoff-mcp/src/server.js" --project "D:/projects/video"
+```
+
+想让常用的 AI 优先读交接信息，把下面一句放进该项目的 AI 指令文件，例如 `AGENTS.md` 或 `CLAUDE.md`。
+
+> 用户询问进度或要求接手已有任务时，先调用 `get_handoff`。有多个候选时，先问接哪一轮。用项目名称和实际任务汇报，按需展示轮次编号。
+
+## 读取规则
+
+- `CONTEXT.md` 提供项目目标、当前最好版本和下一步。`runs/index.md` 提供轮次列表。轻量流程的最近三条记录来自 `runs/log.md`。
+- `runs/Rxxx/assignment.md` 提供任务、允许修改的路径和验收标准。建议基线和审查都记录具体 commit。`main` 只能作为历史记录里的分支名，无法确定开工时的版本。
+- 轮次工作区来自 Git 已登记的 worktree。工具先按 assignment 里的分支定位，缺少分支字段时按 `run/R012-…` 或 `exp/E012-…` 匹配。如果 Git 工作区有未提交改动，结果会列出前十个路径。
+- `result.md` 提供已完成、证据和下一步。根目录与轮次工作区有两份不同的有效记录时，需要人工确认。证据字段展示记录里的文本，实际产物仍需查看。
+- 可在 `result.md` 的元数据内追加 `- 审查 commit：` 和 `- 放行 commit：`，在冒号后填入各自实际确认的 Git 提交哈希。只有审查提交匹配当前工作版本，且没有影响本轮的未提交改动时，才会显示待放行或放行已记录。放行状态反映项目记录，审批身份由项目参与者确认。
+
+这是本地只读 stdio 服务。每个实例在启动时绑定一个项目，读取该项目和对应的 Git worktree，无需 GitHub 凭据或网络服务。
+
+## 验证
+
+```powershell
+npm test
+```
+
+测试覆盖 MCP 握手和工具调用、多个开放轮次、中断后保留的改动，以及审查后更新了提交的情况。测试使用临时 Git 仓库和 worktree。

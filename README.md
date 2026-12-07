@@ -2,22 +2,44 @@
 
 在新聊天里说「上次做到哪了」或「接着做」。`get_handoff` 会从指定项目读取轮次、修改范围、验收标准、Git 工作区和下一步。两个轮次同时开放时，它会列出候选；工具也可以按 `runId`（例如 `R012`）查询单轮。
 
-## 安装和使用
+## 先试跑
 
-需要 Node.js 22 或更新版本，以及 Git。克隆仓库后，在本仓库运行 `npm ci`。
+准备 Node.js 22 或更新版本和 Git。下面的命令可在 Windows PowerShell、macOS 和 Linux 终端运行。
 
-下面把两个示例路径换成本机的绝对路径。第一个路径指向本仓库，第二个指向有 `CONTEXT.md` 和 `runs/` 的项目目录。在支持 MCP 的客户端注册一次，然后打开或重启相应聊天。
+```sh
+git clone https://github.com/zhuyida1/project-handoff-mcp.git
+cd project-handoff-mcp
+npm ci
+npm run demo
+```
+
+演示会启动真实 MCP 服务并读取内置的字幕项目。看到 `MCP 连接成功 · 字幕校对演示` 和下一步，就可以接入自己的项目。若 PowerShell 拦截 `npm.ps1`，把 `npm` 写成 `npm.cmd`。
+
+## 接入自己的项目
+
+在本仓库目录里运行下面的命令，把路径换成自己的项目目录。Windows 可用 `D:/我的项目` 这样的路径。
+
+```sh
+npm run init -- --project "/absolute/path/to/my-project"
+npm run check -- --project "/absolute/path/to/my-project"
+```
+
+`init` 只补建缺失的 `CONTEXT.md`、`runs/index.md` 和 `runs/log.md`。已有模板的项目直接运行 `check`。新项目先在 `CONTEXT.md` 填目标和下一步，有正式轮次时再按下面的文件规则记录；目前读取的是这套 Markdown 约定。
+
+## 在 AI 聊天里使用
+
+下面把两个路径换成自己的绝对路径。第一个指向本仓库的 `src/server.js`，第二个指向你要读取的项目目录。客户端注册一次后，打开或重启相应聊天。
 
 **Codex CLI**
 
-```powershell
-codex mcp add project-handoff -- node "D:/tools/project-handoff-mcp/src/server.js" --project "D:/projects/video"
+```sh
+codex mcp add project-handoff -- node "/absolute/path/to/project-handoff-mcp/src/server.js" --project "/absolute/path/to/my-project"
 ```
 
 **Claude Code**（在要接手的项目目录里运行）
 
-```powershell
-claude mcp add --transport stdio project-handoff -- node "D:/tools/project-handoff-mcp/src/server.js" --project "D:/projects/video"
+```sh
+claude mcp add --transport stdio project-handoff -- node "/absolute/path/to/project-handoff-mcp/src/server.js" --project "/absolute/path/to/my-project"
 ```
 
 想让常用的 AI 优先读交接信息，把下面一句放进该项目的 AI 指令文件，例如 `AGENTS.md` 或 `CLAUDE.md`。
@@ -36,8 +58,8 @@ claude mcp add --transport stdio project-handoff -- node "D:/tools/project-hando
 
 ## 验证
 
-```powershell
+```sh
 npm test
 ```
 
-测试覆盖 MCP 握手和工具调用、多个开放轮次、中断后保留的改动，以及审查后更新了提交的情况。测试使用临时 Git 仓库和 worktree。
+测试覆盖项目初始化和重复执行、MCP 握手和工具调用、多个开放轮次、中断后保留的改动，以及审查后更新了提交的情况。测试使用临时 Git 仓库和 worktree。

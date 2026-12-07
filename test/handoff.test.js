@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -12,6 +12,7 @@ import { getHandoff } from '../src/handoff.js';
 const context = '# 示例视频 当前状态\n\n> 一句话目标：交付字幕版\n> 下一步：校对字幕\n';
 const table = '| Run | 类型 | 基线 | 执行者 | 结论 | 产物 | commit | 日期 |\n|---|---|---|---|---|---|---|---|\n';
 const serverPath = fileURLToPath(new URL('../src/server.js', import.meta.url));
+const projectScript = fileURLToPath(new URL('../scripts/project.js', import.meta.url));
 
 async function put(root, file, content) {
   const path = join(root, file);
@@ -129,4 +130,17 @@ test('conflicting handoff notes and duplicate run records require human attentio
   response = await getHandoff(root, 'R012');
   assert.equal(response.state, 'needs_attention');
   assert.equal(response.run, undefined);
+});
+
+test('project setup works in a new directory and preserves existing notes on rerun', async t => {
+  const { path } = await fixture(t);
+  const project = join(path, '另一个 项目');
+  await mkdir(project);
+  const run = command => execFileSync(process.execPath, [projectScript, command, '--project', project], { encoding: 'utf8' });
+  assert.match(run('init'), /已创建 CONTEXT\.md/);
+  assert.match(await readFile(join(project, 'runs', 'index.md'), 'utf8'), /\| Run \| 类型 \|/);
+  await put(project, 'CONTEXT.md', context);
+  assert.match(run('init'), /已存在 CONTEXT\.md/);
+  assert.equal(await readFile(join(project, 'CONTEXT.md'), 'utf8'), context);
+  assert.match(run('check'), /MCP 连接成功 · 示例视频[\s\S]*下一步：校对字幕/);
 });

@@ -1,10 +1,23 @@
-import { readFile, readdir, realpath, stat } from 'node:fs/promises';
+import { lstat, readFile, readdir, realpath, stat } from 'node:fs/promises';
 import { isAbsolute, relative, resolve, sep } from 'node:path';
 import { marked } from 'marked';
 import { repository, resolveCommit, worktreeInfo } from './git.js';
 
 export const runPattern = /^[RE]\d{3}$/;
 const markdownLimit = 128 * 1024;
+const enrollmentFile = '.project-handoff-mcp.json';
+
+async function enrollment(root) {
+  const path = resolve(root, enrollmentFile);
+  try {
+    const info = await lstat(path);
+    if (!info.isFile() || info.isSymbolicLink() || info.size > 4096) return false;
+    const data = JSON.parse(await readFile(path, 'utf8'));
+    return data.managedBy === 'project-handoff-mcp' && data.version === 1 && data.enabled === true;
+  } catch {
+    return false;
+  }
+}
 
 function clean(value) {
   const text = value?.trim().replace(/^`([^`]+)`$/, '$1');
@@ -124,6 +137,12 @@ function hasResult(summary) {
 
 export async function getHandoff(root, runId) {
   if (runId !== undefined && !runPattern.test(runId)) throw new Error('轮次编号应为 R001 或 E001。');
+  if (!(await enrollment(root))) {
+    return {
+      state: 'not_enabled',
+      message: '用户尚未启用此项目的交接 MCP。运行 npm run enable -- --project "项目目录" 后再使用。',
+    };
+  }
   const warnings = [];
   const [context, index, log, directories] = await Promise.all([
     readMarkdown(root, 'CONTEXT.md', warnings),

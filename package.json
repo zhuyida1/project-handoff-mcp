@@ -1,6 +1,6 @@
 {
   "name": "project-handoff-mcp",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "Read-only MCP handoff for projects that use CONTEXT.md and runs/.",
   "type": "module",
@@ -9,6 +9,8 @@
     "start": "node src/server.js",
     "demo": "node scripts/project.js demo",
     "init": "node scripts/project.js init",
+    "enable": "node scripts/project.js enable",
+    "disable": "node scripts/project.js disable",
     "check": "node scripts/project.js check",
     "test": "node --test"
   },

@@ -34,6 +34,7 @@ async function fixture(t) {
   const root = join(path, '项目 with spaces');
   await put(root, 'CONTEXT.md', context);
   await put(root, 'runs/index.md', table);
+  await put(root, '.project-handoff-mcp.json', JSON.stringify({ managedBy: 'project-handoff-mcp', version: 1, enabled: true }));
   return { path, root };
 }
 
@@ -142,5 +143,22 @@ test('project setup works in a new directory and preserves existing notes on rer
   await put(project, 'CONTEXT.md', context);
   assert.match(run('init'), /已存在 CONTEXT\.md/);
   assert.equal(await readFile(join(project, 'CONTEXT.md'), 'utf8'), context);
+  assert.match(run('check'), /用户尚未启用此项目/);
+  const beforeOptIn = await getHandoff(project);
+  assert.equal(beforeOptIn.state, 'not_enabled');
+  assert.deepEqual(Object.keys(beforeOptIn).sort(), ['message', 'state']);
+  assert.match(run('enable'), /已启用项目交接 MCP/);
   assert.match(run('check'), /MCP 连接成功 · 示例视频[\s\S]*下一步：校对字幕/);
+  assert.match(run('disable'), /已停用项目交接 MCP/);
+  const afterOptOut = await getHandoff(project);
+  assert.equal(afterOptOut.state, 'not_enabled');
+  assert.deepEqual(Object.keys(afterOptOut).sort(), ['message', 'state']);
+});
+
+test('unregistered projects return no project content', async t => {
+  const { root } = await fixture(t);
+  await put(root, '.project-handoff-mcp.json', JSON.stringify({ managedBy: 'project-handoff-mcp', version: 1, enabled: false }));
+  const response = await getHandoff(root);
+  assert.equal(response.state, 'not_enabled');
+  assert.deepEqual(Object.keys(response).sort(), ['message', 'state']);
 });
